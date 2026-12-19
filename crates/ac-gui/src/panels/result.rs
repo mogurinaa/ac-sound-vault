@@ -1,4 +1,4 @@
-//! Result card shown after an extraction finishes: counts, open-folder and dismiss.
+//! Result card shown after a pack finishes: archive path, sizes, open-folder and dismiss.
 
 use eframe::egui::{self, RichText};
 
@@ -30,11 +30,14 @@ pub fn show(app: &App, ui: &mut egui::Ui) -> Action {
         ui.multiply_opacity(appear);
         card(ui, |ui| {
             ui.set_min_width(ui.available_width());
+            let ok = result.error.is_none() && !result.cancelled;
             ui.horizontal(|ui| {
-                let (title, color, icon) = if result.cancelled {
+                let (title, color, icon) = if result.error.is_some() {
+                    ("Failed", theme::DANGER, PillIcon::Cross)
+                } else if result.cancelled {
                     ("Cancelled", theme::WARN, PillIcon::Dot)
                 } else if result.failed > 0 {
-                    ("Finished with errors", theme::DANGER, PillIcon::Cross)
+                    ("Packed with errors", theme::WARN, PillIcon::Cross)
                 } else {
                     ("All done", theme::SUCCESS, PillIcon::Check)
                 };
@@ -43,35 +46,45 @@ pub fn show(app: &App, ui: &mut egui::Ui) -> Action {
                     if ui.add(AccentButton::ghost("Dismiss")).clicked() {
                         action = Action::Dismiss;
                     }
-                    if ui.add(AccentButton::primary("Open folder")).clicked() {
+                    if ok && ui.add(AccentButton::primary("Open folder")).clicked() {
                         action = Action::OpenFolder;
                     }
                 });
             });
             ui.add_space(theme::SM);
-            ui.horizontal(|ui| {
-                count(ui, "Copied", result.copied, theme::SUCCESS);
-                count(ui, "Skipped", result.skipped, theme::TEXT_DIM);
-                let failed_color = if result.failed > 0 { theme::DANGER } else { theme::TEXT_DIM };
-                count(ui, "Failed", result.failed, failed_color);
-                ui.label(RichText::new(format::bytes(result.bytes_copied)).color(theme::TEXT_DIM));
-            });
+            if let Some(e) = &result.error {
+                ui.label(RichText::new(e).color(theme::DANGER));
+            } else if ok {
+                ui.add(
+                    egui::Label::new(RichText::new(result.archive.display().to_string()).color(theme::TEXT))
+                        .truncate(),
+                );
+                ui.add_space(theme::XS);
+                ui.horizontal(|ui| {
+                    stat(ui, &format::files(result.files), theme::TEXT);
+                    stat(ui, &format!("{} original", format::bytes(result.original_bytes)), theme::TEXT_DIM);
+                    stat(ui, &format!("{} {}", format::bytes(result.archive_bytes), result.packer), theme::TEXT);
+                    stat(ui, &format!("{:.0}% saved", result.saved * 100.0), theme::SUCCESS);
+                });
+                if result.failed > 0 {
+                    ui.label(RichText::new(format!("{} files could not be read", result.failed)).color(theme::WARN));
+                }
+            }
         });
     });
     action
 }
 
-fn count(ui: &mut egui::Ui, label: &str, n: usize, color: egui::Color32) {
-    ui.label(RichText::new(n.to_string()).strong().color(color));
-    ui.label(RichText::new(label).color(theme::TEXT_DIM));
+fn stat(ui: &mut egui::Ui, text: &str, color: egui::Color32) {
+    ui.label(RichText::new(text).strong().color(color));
     ui.add_space(theme::LG);
 }
 
-/// Opens the output folder in Explorer. Failures are ignored: the path is already shown.
+/// Opens the folder that holds the archive. Failures are ignored: the path is already shown.
 pub fn open_folder(app: &App) {
     if let Some(result) = app.result.as_ref() {
-        let _ = std::process::Command::new("explorer")
-            .arg(&result.out_dir)
-            .spawn();
+        if let Some(dir) = result.archive.parent() {
+            let _ = std::process::Command::new("explorer").arg(dir).spawn();
+        }
     }
 }

@@ -1,0 +1,6 @@
+[package]
+name = "ac-ignore"
+description = "Ignore list of stock Assetto Corsa cars"
+version.workspace = true
+edition.workspace = true
+license.workspace = true

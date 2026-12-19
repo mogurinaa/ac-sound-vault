@@ -9,12 +9,16 @@ use crate::widgets::accent_button::AccentButton;
 use crate::widgets::card::card;
 use crate::widgets::checkbox_row::{car_row, CarRow, RowAction};
 use crate::widgets::empty_state::{empty_state, Art};
+use crate::widgets::toggle::switch;
 use crate::worker::PickTarget;
 
 enum Action {
     None,
     Focus(String),
     Toggle(String),
+    Unignore(String),
+    AskSnapshot(bool),
+    ConfirmSnapshot,
     SetVisible(bool),
     OpenEdit,
     Pick,
@@ -33,7 +37,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Cars").heading().strong().color(theme::TEXT));
             ui.label(
-                RichText::new(format!("{} found", app.cars.len()))
+                RichText::new(format!("{} modded", app.modded_count()))
                     .small()
                     .color(theme::TEXT_DIM),
             );
@@ -48,6 +52,36 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             });
         });
 
+        ui.add_space(theme::SM);
+        ui.horizontal(|ui| {
+            let n = app.ignored_count();
+            switch(ui, &mut app.show_ignored, &format!("Show ignored ({n})"));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let enabled = !app.cars.is_empty() && !app.scanning;
+                if ui.add(AccentButton::ghost("Snapshot as ignore list").enabled(enabled)).clicked() {
+                    action = Action::AskSnapshot(!app.confirm_snapshot);
+                }
+            });
+        });
+        if app.confirm_snapshot {
+            ui.add_space(theme::SM);
+            ui.label(
+                RichText::new(format!(
+                    "Treat all {} installed cars as stock and hide them? Cars added later stay visible.",
+                    app.cars.len()
+                ))
+                .color(theme::WARN),
+            );
+            ui.add_space(theme::XS);
+            ui.horizontal(|ui| {
+                if ui.add(AccentButton::primary("Yes, snapshot")).clicked() {
+                    action = Action::ConfirmSnapshot;
+                }
+                if ui.add(AccentButton::ghost("Cancel")).clicked() {
+                    action = Action::AskSnapshot(false);
+                }
+            });
+        }
         ui.add_space(theme::SM);
         ui.add(
             egui::TextEdit::singleline(&mut app.search)
@@ -67,13 +101,26 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             return;
         }
         if visible.is_empty() {
-            empty_state(
-                ui,
-                Art::Vinyl,
-                "No matches",
-                &format!("Nothing matches \"{}\"", app.search.trim()),
-                |_| {},
-            );
+            if app.search.trim().is_empty() {
+                empty_state(
+                    ui,
+                    Art::Vinyl,
+                    "No modded cars",
+                    &format!(
+                        "All {} installed cars are on the ignore list. Turn on \"Show ignored\" to review them.",
+                        app.cars.len()
+                    ),
+                    |_| {},
+                );
+            } else {
+                empty_state(
+                    ui,
+                    Art::Vinyl,
+                    "No matches",
+                    &format!("Nothing matches \"{}\"", app.search.trim()),
+                    |_| {},
+                );
+            }
             return;
         }
 
@@ -95,6 +142,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         size: &size,
                         checked: app.selected.contains(&car.name),
                         focused: app.focus.as_deref() == Some(car.name.as_str()),
+                        ignored: app.is_ignored(&car.name),
                     };
                     let outcome = ui
                         .scope(|ui| {
@@ -106,6 +154,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                         RowAction::None => {}
                         RowAction::Toggle => action = Action::Toggle(car.name.clone()),
                         RowAction::Focus => action = Action::Focus(car.name.clone()),
+                        RowAction::Unignore => action = Action::Unignore(car.name.clone()),
                     }
                     ui.add_space(theme::XS);
                 }
@@ -116,6 +165,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         Action::None => {}
         Action::Focus(name) => app.set_focus(&name),
         Action::Toggle(name) => app.toggle(&name),
+        Action::Unignore(name) => app.set_ignored(&name, false),
+        Action::AskSnapshot(on) => app.confirm_snapshot = on,
+        Action::ConfirmSnapshot => app.snapshot_installed(),
         Action::SetVisible(on) => app.set_visible_selected(on),
         Action::OpenEdit => app.path_edit = Some(app.ac_root().unwrap_or("").to_string()),
         Action::Pick => app.request_pick(&ctx, PickTarget::AcRoot),

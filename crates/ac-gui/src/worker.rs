@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
-use ac_extract::{ExtractOptions, FileStatus, ProgressEvent, Report};
+use ac_pack::{Format, PackOptions, PackReport, Phase};
 use ac_scan::Car;
 use eframe::egui;
 
@@ -24,14 +24,6 @@ pub enum PickTarget {
     Output,
 }
 
-/// Outcome of a single file, as reported during extraction.
-#[derive(Debug, Clone, Copy)]
-pub enum FileOutcome {
-    Copied(u64),
-    Skipped,
-    Failed,
-}
-
 #[derive(Debug)]
 pub enum Msg {
     Detected(Option<Located>),
@@ -43,17 +35,8 @@ pub enum Msg {
         target: PickTarget,
         path: PathBuf,
     },
-    ExtractStarted {
-        files: usize,
-    },
-    FileDone {
-        name: String,
-        outcome: FileOutcome,
-    },
-    ExtractFinished {
-        report: Report,
-        out_dir: PathBuf,
-    },
+    PackPhase(Phase),
+    PackFinished(Result<PackReport, String>),
 }
 
 /// Set while a native folder dialog is open.
@@ -90,7 +73,7 @@ pub fn scan(ctx: egui::Context, tx: Sender<Msg>, root: PathBuf) {
 
 /// Opens a native folder dialog on a background thread.
 pub fn pick_folder(ctx: egui::Context, tx: Sender<Msg>, target: PickTarget, start: Option<PathBuf>) {
-    // Only one folder dialog may be open at a time, whichever Browse button opened it.
+    // Only one dialog may be open at a time, whichever Browse button opened it.
     if PICKER_OPEN.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -107,43 +90,52 @@ pub fn pick_folder(ctx: egui::Context, tx: Sender<Msg>, target: PickTarget, star
     });
 }
 
-/// Copies every file of `cars` into `out_dir` off the UI thread.
-pub fn extract(
+/// Opens a native save-file dialog for the archive (.rar / .7z).
+pub fn pick_save(ctx: egui::Context, tx: Sender<Msg>, current: PathBuf) {
+    if PICKER_OPEN.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut dialog = rfd::FileDialog::new()
+            .add_filter("Archive", &["rar", "7z"])
+            .set_file_name(
+                current
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "ac_modded_sounds.rar".into()),
+            );
+        if let Some(dir) = current.parent().filter(|p| p.is_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        if let Some(path) = dialog.save_file() {
+            let _ = tx.send(Msg::Picked { target: PickTarget::Output, path });
+        }
+        PICKER_OPEN.store(false, Ordering::Release);
+        ctx.request_repaint();
+    });
+}
+
+/// Stages `cars` and compresses them into one archive off the UI thread.
+pub fn pack(
     ctx: egui::Context,
     tx: Sender<Msg>,
     cars: Vec<Car>,
-    out_dir: PathBuf,
+    out: PathBuf,
+    format: Format,
     overwrite: bool,
     cancel: Arc<AtomicBool>,
 ) {
     std::thread::spawn(move || {
         let sink_tx = tx.clone();
         let sink_ctx = ctx.clone();
-        let sink = move |event: &ProgressEvent<'_>| {
-            let msg = match event {
-                ProgressEvent::Started { files, .. } => Msg::ExtractStarted {
-                    files: *files,
-                },
-                ProgressEvent::FileFinished { dest, status, .. } => Msg::FileDone {
-                    name: dest
-                        .file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    outcome: match status {
-                        FileStatus::Copied { bytes } => FileOutcome::Copied(*bytes),
-                        FileStatus::Skipped => FileOutcome::Skipped,
-                        FileStatus::Failed(_) => FileOutcome::Failed,
-                    },
-                },
-                _ => return,
-            };
-            let _ = sink_tx.send(msg);
+        let sink = move |phase: &Phase| {
+            let _ = sink_tx.send(Msg::PackPhase(phase.clone()));
             sink_ctx.request_repaint();
         };
-
-        let opts = ExtractOptions { overwrite };
-        let report = ac_extract::extract(&cars, &out_dir, &opts, &sink, &cancel);
-        let _ = tx.send(Msg::ExtractFinished { report, out_dir });
+        let packer = ac_pack::pick_packer(format, None);
+        let result = ac_pack::pack(&cars, &out, packer.as_ref(), &PackOptions { overwrite }, &sink, &cancel)
+            .map_err(|e| e.to_string());
+        let _ = tx.send(Msg::PackFinished(result));
         ctx.request_repaint();
     });
 }

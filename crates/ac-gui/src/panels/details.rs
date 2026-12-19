@@ -13,6 +13,7 @@ use crate::widgets::empty_state::{empty_state, Art};
 enum Action {
     None,
     ToggleFocused,
+    ToggleIgnoreFocused,
     Dismiss,
     OpenFolder,
 }
@@ -43,6 +44,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 app.toggle(&name);
             }
         }
+        Action::ToggleIgnoreFocused => {
+            if let Some(name) = app.focus.clone() {
+                let now = !app.is_ignored(&name);
+                app.set_ignored(&name, now);
+            }
+        }
         Action::Dismiss => app.result = None,
         Action::OpenFolder => result::open_folder(app),
     }
@@ -50,13 +57,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
 fn summary(app: &App, ui: &mut egui::Ui) {
     let (files, bytes) = app.selection_totals();
-    let selected = app.selected.len();
+    let selected = app.selected_cars().len();
     card(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.columns(3, |cols| {
-            stat(&mut cols[0], "Selected", &format::cars(selected));
-            stat(&mut cols[1], "Files", &files.to_string());
-            stat(&mut cols[2], "Total size", &format::bytes(bytes));
+        ui.columns(4, |cols| {
+            stat(&mut cols[0], "Modded cars", &app.modded_count().to_string());
+            stat(&mut cols[1], "Selected", &format::cars(selected));
+            stat(&mut cols[2], "Files", &files.to_string());
+            stat(&mut cols[3], "Total size", &format::bytes(bytes));
         });
     });
 }
@@ -108,9 +116,16 @@ fn details_card(app: &App, ui: &mut egui::Ui) -> Option<Action> {
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = if is_selected { "Remove" } else { "Add to extract" };
-                if ui.add(AccentButton::ghost(label)).clicked() {
-                    action = Some(Action::ToggleFocused);
+                let ignored = app.is_ignored(&car.name);
+                let ignore_label = if ignored { "Unignore" } else { "Ignore" };
+                if ui.add(AccentButton::ghost(ignore_label)).clicked() {
+                    action = Some(Action::ToggleIgnoreFocused);
+                }
+                if !ignored {
+                    let label = if is_selected { "Remove" } else { "Add to pack" };
+                    if ui.add(AccentButton::ghost(label)).clicked() {
+                        action = Some(Action::ToggleFocused);
+                    }
                 }
             });
         });

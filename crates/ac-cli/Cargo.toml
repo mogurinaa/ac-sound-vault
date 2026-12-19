@@ -13,3 +13,5 @@ path = "src/main.rs"
 ac-locator = { path = "../ac-locator" }
 ac-scan = { path = "../ac-scan" }
 ac-extract = { path = "../ac-extract" }
+ac-ignore = { path = "../ac-ignore" }
+ac-pack = { path = "../ac-pack" }

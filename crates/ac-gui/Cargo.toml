@@ -1,6 +1,6 @@
 [package]
 name = "ac-gui"
-description = "Desktop GUI for collecting Assetto Corsa car sfx files into one folder"
+description = "Desktop GUI for packing modded Assetto Corsa car sounds into one archive"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 ac-locator = { path = "../ac-locator" }
 ac-scan = { path = "../ac-scan" }
-ac-extract = { path = "../ac-extract" }
+ac-ignore = { path = "../ac-ignore" }
+ac-pack = { path = "../ac-pack" }
 eframe = "0.38.1"
 rfd = "0.18.0"

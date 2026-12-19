@@ -1,4 +1,4 @@
-//! AC Sound Vault: collect every Assetto Corsa car sfx file into one folder.
+//! AC Sound Vault: pack modded Assetto Corsa car sounds into one archive.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

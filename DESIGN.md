@@ -59,4 +59,5 @@ Main color: **Raspberry orchid `#BF3A97`**. Clean UI, mostly neutral, pink for e
 - Dark base with pink/magenta accent `#FF2E93` (hover `#FF5AA8`). The user's style wins over the palette above.
 - Larger window: default 1280x820, min 960x640. Panels fill the window, no dead whitespace.
 - Spacing constants in `crates/ac-gui/src/theme.rs`: 4, 8, 12, 16, 24.
-- Animations: hover glow and lift, selection fade, shimmer progress bar, pulsing Extract button.
+- Animations: hover glow and lift, selection fade, shimmer progress bar (determinate while staging, full-width shimmer while compressing), pulsing Pack button.
+- Ignored (stock) cars: hidden by default; when shown they are dimmed, non-selectable, with an "Unignore" chip. Tagline: "Every modded car sound, one archive".

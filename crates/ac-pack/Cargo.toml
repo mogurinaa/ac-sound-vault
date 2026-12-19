@@ -1,0 +1,11 @@
+[package]
+name = "ac-pack"
+description = "Stages car sfx files and compresses them into one RAR or 7z archive"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ac-scan = { path = "../ac-scan" }
+ac-extract = { path = "../ac-extract" }
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["compress", "util"] }

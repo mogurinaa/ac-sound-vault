@@ -11,6 +11,8 @@ pub struct CarRow<'a> {
     pub size: &'a str,
     pub checked: bool,
     pub focused: bool,
+    /// Dimmed, not selectable; shows an Unignore action.
+    pub ignored: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +22,8 @@ pub enum RowAction {
     Toggle,
     /// The row body was clicked: show details for this car.
     Focus,
+    /// The Unignore action of an ignored row was clicked.
+    Unignore,
 }
 
 const ROW_HEIGHT: f32 = 60.0;
@@ -38,6 +42,7 @@ pub fn car_row(ui: &mut egui::Ui, row: &CarRow<'_>) -> RowAction {
     let focus_t = ctx.animate_bool_with_time(response.id.with("focus"), row.focused, theme::ANIM_MEDIUM);
 
     let painter = ui.painter();
+    let dim = |c: egui::Color32| if row.ignored { theme::mix(c, theme::TEXT_FAINT, 0.7) } else { c };
     let base = theme::mix(theme::SURFACE, theme::SURFACE_HOVER, hover_t);
     let bg = theme::mix(base, theme::ACCENT_SUBTLE, sel_t);
     painter.rect(
@@ -66,7 +71,13 @@ pub fn car_row(ui: &mut egui::Ui, row: &CarRow<'_>) -> RowAction {
         egui::Stroke::new(1.0, theme::mix(theme::BORDER_STRONG, theme::ACCENT, sel_t)),
         egui::StrokeKind::Inside,
     );
-    if sel_t > 0.01 {
+    if row.ignored {
+        // Not selectable: a dash instead of a check.
+        painter.line_segment(
+            [box_rect.center() - egui::vec2(4.0, 0.0), box_rect.center() + egui::vec2(4.0, 0.0)],
+            egui::Stroke::new(1.5, theme::TEXT_FAINT),
+        );
+    } else if sel_t > 0.01 {
         icons::check(painter, box_rect.center(), 12.0, theme::with_alpha(theme::TEXT, sel_t), 2.0);
     }
 
@@ -74,6 +85,20 @@ pub fn car_row(ui: &mut egui::Ui, row: &CarRow<'_>) -> RowAction {
     let size_font = egui::FontId::proportional(theme::TEXT_BODY);
     let size_galley = painter.layout_no_wrap(row.size.to_string(), size_font.clone(), theme::TEXT_DIM);
     let size_left = rect.right() - 18.0 - size_galley.size().x;
+    let mut unignore_rect = None;
+    let size_left = if row.ignored {
+        let label = painter.layout_no_wrap("Unignore".to_string(), size_font.clone(), theme::ACCENT_HOVER);
+        let r = Rect::from_min_size(
+            egui::pos2(size_left - 18.0 - label.size().x - 20.0, rect.center().y - 14.0),
+            egui::vec2(label.size().x + 20.0, 28.0),
+        );
+        painter.rect(r, theme::radius_sm(), theme::SURFACE_RAISED, egui::Stroke::new(1.0, theme::BORDER_STRONG), egui::StrokeKind::Inside);
+        painter.galley(r.center() - label.size() / 2.0, label, theme::ACCENT_HOVER);
+        unignore_rect = Some(r);
+        r.left()
+    } else {
+        size_left
+    };
     let name_clip = Rect::from_min_max(rect.min, egui::pos2(size_left - theme::SM, rect.max.y));
     let name_painter = painter.with_clip_rect(name_clip);
     name_painter.text(
@@ -81,27 +106,29 @@ pub fn car_row(ui: &mut egui::Ui, row: &CarRow<'_>) -> RowAction {
         egui::Align2::LEFT_TOP,
         row.name,
         egui::FontId::proportional(theme::TEXT_BODY),
-        theme::TEXT,
+        dim(theme::TEXT),
     );
     name_painter.text(
         egui::pos2(text_left, rect.top() + 34.0),
         egui::Align2::LEFT_TOP,
         row.files,
         egui::FontId::proportional(theme::TEXT_SMALL),
-        theme::TEXT_DIM,
+        dim(theme::TEXT_DIM),
     );
     painter.text(
         egui::pos2(rect.right() - 18.0, rect.center().y),
         egui::Align2::RIGHT_CENTER,
         row.size,
         size_font,
-        theme::TEXT_DIM,
+        dim(theme::TEXT_DIM),
     );
 
     if !response.clicked() {
         return RowAction::None;
     }
     match response.interact_pointer_pos() {
+        Some(p) if unignore_rect.is_some_and(|r| r.contains(p)) => RowAction::Unignore,
+        Some(_) if row.ignored => RowAction::Focus,
         Some(p) if box_rect.expand(8.0).contains(p) => RowAction::Toggle,
         _ => RowAction::Focus,
     }

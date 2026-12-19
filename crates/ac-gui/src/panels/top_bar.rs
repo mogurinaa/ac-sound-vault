@@ -60,7 +60,7 @@ fn brand(ui: &mut egui::Ui) {
         ui.painter().circle_filled(dot.center(), 6.0, theme::ACCENT);
         ui.vertical(|ui| {
             ui.label(RichText::new("AC Sound Vault").heading().strong().color(theme::TEXT));
-            ui.label(RichText::new("Every car sound, one folder").small().color(theme::TEXT_DIM));
+            ui.label(RichText::new("Every modded car sound, one archive").small().color(theme::TEXT_DIM));
         });
     });
 }

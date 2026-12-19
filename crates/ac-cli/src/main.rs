@@ -58,10 +58,21 @@ fn main() -> ExitCode {
     };
     println!("Assetto Corsa: {}", root.display());
 
-    let cars = match ac_scan::scan_cars(&root) {
+    let all_cars = match ac_scan::scan_cars(&root) {
         Ok(c) => c,
         Err(e) => return fail(&e.to_string()),
     };
+    let ignore = ac_ignore::IgnoreList::load();
+    let ignored = all_cars.iter().filter(|c| ignore.is_ignored(&c.name)).count();
+    // --car may name an ignored car explicitly only with --include-ignored.
+    let cars: Vec<Car> = if args.include_ignored {
+        all_cars
+    } else {
+        all_cars.into_iter().filter(|c| !ignore.is_ignored(&c.name)).collect()
+    };
+    if !args.include_ignored && ignored > 0 {
+        println!("{ignored} stock/ignored cars hidden (use --include-ignored to show them)");
+    }
 
     if args.list {
         for c in &cars {
@@ -69,7 +80,7 @@ fn main() -> ExitCode {
         }
         let files: usize = cars.iter().map(|c| c.files.len()).sum();
         let bytes: u64 = cars.iter().map(Car::total_size).sum();
-        println!("{} cars with sfx, {} files, {}", cars.len(), files, human(bytes));
+        println!("{} modded cars with sfx, {} files, {}", cars.len(), files, human(bytes));
         return ExitCode::SUCCESS;
     }
 
@@ -91,6 +102,10 @@ fn main() -> ExitCode {
     } else {
         return fail("nothing selected: pass --all or --car <name> (or --list)");
     };
+
+    if let Some(archive) = &args.pack {
+        return run_pack(&selected, archive, &args);
+    }
 
     let out = args.out.unwrap_or_else(|| PathBuf::from("ac_sounds"));
     let sink = |ev: &ProgressEvent<'_>| match ev {
@@ -119,5 +134,50 @@ fn main() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
+    }
+}
+
+fn run_pack(selected: &[Car], archive: &std::path::Path, args: &args::Args) -> ExitCode {
+    use ac_pack::{Format, PackOptions, Phase};
+    let format = match (args.format, Format::from_path(archive)) {
+        (Some(f), _) if f != Format::Auto => f,
+        (_, f) => f,
+    };
+    let packer = ac_pack::pick_packer(format, args.rar_path.as_deref());
+    if format == Format::Rar && packer.extension() != "rar" {
+        eprintln!("warning: Rar.exe not found, using built-in 7z instead (pass --rar-path)");
+    }
+    println!("Packing {} cars with {}...", selected.len(), packer.name());
+    let last = std::sync::Mutex::new(String::new());
+    let sink = |p: &Phase| {
+        let line = match p {
+            Phase::Staging { done, total } if done == total => format!("Staged {total} files"),
+            Phase::Compressing { .. } => "Compressing...".to_string(),
+            _ => return,
+        };
+        let mut l = last.lock().unwrap();
+        if *l != line {
+            println!("  {line}");
+            *l = line;
+        }
+    };
+    let cancel = AtomicBool::new(false);
+    match ac_pack::pack(selected, archive, packer.as_ref(), &PackOptions { overwrite: args.overwrite }, &sink, &cancel) {
+        Ok(r) => {
+            for (src, e) in &r.failed {
+                eprintln!("  failed {}: {e}", src.display());
+            }
+            println!(
+                "Done: {} files, {} -> {} ({:.1}% saved, {}) -> {}",
+                r.files,
+                human(r.original_bytes),
+                human(r.archive_bytes),
+                r.saved_ratio() * 100.0,
+                r.packer,
+                r.archive.display()
+            );
+            if r.failed.is_empty() { ExitCode::SUCCESS } else { ExitCode::from(1) }
+        }
+        Err(e) => fail(&e.to_string()),
     }
 }

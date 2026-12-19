@@ -4,6 +4,8 @@ members = [
     "crates/ac-locator",
     "crates/ac-scan",
     "crates/ac-extract",
+    "crates/ac-ignore",
+    "crates/ac-pack",
     "crates/ac-cli",
     "crates/ac-gui",
 ]
@@ -12,3 +14,10 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
