@@ -5,6 +5,7 @@ members = [
     "crates/ac-scan",
     "crates/ac-extract",
     "crates/ac-cli",
+    "crates/ac-gui",
 ]
 
 [workspace.package]

@@ -1,0 +1,17 @@
+[package]
+name = "ac-gui"
+description = "Desktop GUI for collecting Assetto Corsa car sfx files into one folder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ac-sound-vault"
+path = "src/main.rs"
+
+[dependencies]
+ac-locator = { path = "../ac-locator" }
+ac-scan = { path = "../ac-scan" }
+ac-extract = { path = "../ac-extract" }
+eframe = "0.38.1"
+rfd = "0.18.0"

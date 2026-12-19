@@ -5,12 +5,14 @@
 //! built-in strategies and keeps only roots where
 //! `<lib>/steamapps/common/assettocorsa/content/cars` exists.
 
+mod deep;
 mod defaults;
 mod registry;
 mod vdf;
 
 use std::path::{Path, PathBuf};
 
+pub use deep::deep_scan;
 pub use defaults::DefaultPathsLocator;
 pub use registry::{parse_reg_query_output, RegistryLocator};
 pub use vdf::{parse_library_paths, VdfLocator};
@@ -219,5 +221,17 @@ mod tests {
         let found = detect_all_with(&[&loc]);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].root, ac_root_in_library(&extra));
+    }
+}
+
+#[cfg(test)]
+mod deep_tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+
+    #[test]
+    fn cancelled_scan_returns_nothing() {
+        let cancel = AtomicBool::new(true);
+        assert!(deep_scan(&cancel).is_empty());
     }
 }
