@@ -1,0 +1,21 @@
+# 🎧 AC Sound Vault
+Packs the **sounds of your modded Assetto Corsa cars** into **one archive** (`.rar` / `.7z`). Stock cars are hidden automatically.
+
+## 🚀 Start
+**1.** Run `ac-sound-vault.exe` (no install needed)
+> ⚠️ Windows says *"Windows protected your PC"*? Click **More info → Run anyway**. The app just isn't code-signed.
+
+## 🛠️ How to use
+**1.** The app finds Assetto Corsa by itself (green **Detected** at the top)
+> Not found? Press **Scan drives**, or **Change** and pick your `assettocorsa` folder
+**2.** Tick the cars you want in the left list (search, **All**, **None** help)
+**3.** Choose where to save at the bottom (**Browse**)
+**4.** Press **Pack** ✅ then **Open folder** to grab your archive
+
+## 💡 Good to know
+- 📦 **Format: Auto** = `.rar` if you have WinRAR, otherwise `.7z` (built in, nothing to install)
+- 👀 A car is missing? Turn on **Show ignored** and press **Unignore** on it
+- 🎮 Official DLC showing up as modded? Press **Ignore** on it
+- 🔒 It only **reads** your game files, never changes them
+- 🚫 It never overwrites an existing archive, so pick a new name
+- 📂 Opening `.7z` needs 7-Zip or WinRAR

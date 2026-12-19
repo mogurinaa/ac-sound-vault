@@ -1,0 +1,29 @@
+AC SOUND VAULT - how to use
+===========================
+
+What it does
+  Collects the sound files (sfx) of your MODDED Assetto Corsa cars and packs
+  them into ONE archive file (.rar or .7z). Stock cars are hidden by default.
+
+Start
+  1. Double-click ac-sound-vault.exe. No install needed.
+     If Windows shows "Windows protected your PC": click "More info" -> "Run anyway".
+     (The app is not code-signed, that is why it warns.)
+
+Use
+  1. The app finds Assetto Corsa on its own (green "Detected" at the top).
+     Not found? Click "Scan drives", or "Change" and pick your assettocorsa folder.
+  2. Pick the cars you want in the left list. Use the search box, [All] or [None].
+     Click a car to see its files on the right.
+  3. At the bottom choose where the archive is saved (Browse).
+     Format: Auto = .rar if WinRAR is installed, otherwise .7z (built in).
+  4. Click "Pack". Wait for the bar to finish, then "Open folder" to see the archive.
+
+Good to know
+  - Only modded cars show up. If one is missing, switch on "Show ignored"
+    and click "Unignore" on it.
+  - If you have official DLC that the app lists as modded, click "Ignore" on it,
+    or use "Snapshot as ignore list" once on a clean install.
+  - The app never changes your game files. It only reads them.
+  - An existing archive is never overwritten; pick another name.
+  - To open a .7z file you need 7-Zip or WinRAR (Windows 11 can open it too).
