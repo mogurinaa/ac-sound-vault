@@ -1,0 +1,15 @@
+[package]
+name = "ac-cli"
+description = "Command line front-end for ac_sound_extractor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ac-extract"
+path = "src/main.rs"
+
+[dependencies]
+ac-locator = { path = "../ac-locator" }
+ac-scan = { path = "../ac-scan" }
+ac-extract = { path = "../ac-extract" }

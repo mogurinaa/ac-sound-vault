@@ -1,0 +1,9 @@
+[package]
+name = "ac-extract"
+description = "Extraction engine for Assetto Corsa car sfx files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ac-scan = { path = "../ac-scan" }

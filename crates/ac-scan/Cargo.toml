@@ -1,0 +1,8 @@
+[package]
+name = "ac-scan"
+description = "List Assetto Corsa cars and their sfx files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
